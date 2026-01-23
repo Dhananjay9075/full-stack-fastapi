@@ -6,10 +6,9 @@ import time
 from datetime import timedelta
 
 import jwt
-import pytest
 
-from app.core.security import create_access_token
 from app.core.config import settings
+from app.core.security import create_access_token
 
 
 def test_create_access_token_expiration():
