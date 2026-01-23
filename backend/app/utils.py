@@ -56,6 +56,15 @@ def send_email(
 
 
 def generate_test_email(email_to: str) -> EmailData:
+    """
+    Generate test email data for development purposes.
+
+    Args:
+        email_to: Email address to send the test email to
+
+    Returns:
+        EmailData containing the test email subject and HTML content
+    """
     project_name = settings.PROJECT_NAME
     subject = f"{project_name} - Test email"
     html_content = render_email_template(
