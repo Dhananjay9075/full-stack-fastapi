@@ -21,12 +21,13 @@ License: MIT License
 """
 
 import asyncio
-import time
 import logging
-from typing import Callable, Any, Optional, Dict, List, Type, Union, Awaitable
+import time
+from collections.abc import Awaitable, Callable
+from contextlib import asynccontextmanager
 from enum import Enum
 from functools import wraps
-from contextlib import asynccontextmanager
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -74,8 +75,8 @@ class AsyncCircuitBreaker:
         recovery_timeout: float = 60.0,
         success_threshold: int = 3,
         monitoring_window: float = 300.0,
-        expected_exceptions: List[Union[str, Type[Exception]]] = None,
-        success_condition: Optional[Callable[[Any], bool]] = None,
+        expected_exceptions: list[str | type[Exception]] | None = None,
+        success_condition: Callable[[Any], bool] | None = None,
     ):
         """
         Initialize the async circuit breaker.
@@ -106,8 +107,8 @@ class AsyncCircuitBreaker:
         self._state = CircuitBreakerState.CLOSED
         self._failure_count = 0
         self._success_count = 0
-        self._last_failure_time: Optional[float] = None
-        self._next_attempt_time: Optional[float] = None
+        self._last_failure_time: float | None = None
+        self._next_attempt_time: float | None = None
 
         # Metrics tracking
         self._total_requests = 0
@@ -117,7 +118,7 @@ class AsyncCircuitBreaker:
         self._consecutive_successes = 0
 
         # Request history for rate calculation
-        self._request_history: List[Dict[str, Any]] = []
+        self._request_history: list[dict[str, Any]] = []
         self._max_history_size = 1000
 
         # Monitoring integration
@@ -138,8 +139,8 @@ class AsyncCircuitBreaker:
             return False
 
     def _parse_exception_types(
-        self, exceptions: List[Union[str, Type[Exception]]]
-    ) -> List[Type[Exception]]:
+        self, exceptions: list[str | type[Exception]]
+    ) -> list[type[Exception]]:
         """Parse exception types from strings or classes."""
         parsed_exceptions = []
         for exc in exceptions:
@@ -173,7 +174,7 @@ class AsyncCircuitBreaker:
         return parsed_exceptions
 
     async def _record_metric(
-        self, metric_name: str, value: Any = 1, labels: Optional[Dict[str, str]] = None
+        self, metric_name: str, value: Any = 1, labels: dict[str, str] | None = None
     ) -> None:
         """Record a metric if monitoring is available."""
         if not self._monitoring_enabled:
@@ -335,7 +336,7 @@ class AsyncCircuitBreaker:
         async with self._lock:
             return self._state
 
-    async def get_stats(self) -> Dict[str, Any]:
+    async def get_stats(self) -> dict[str, Any]:
         """Get comprehensive circuit breaker statistics."""
         async with self._lock:
             current_time = time.time()
@@ -430,11 +431,11 @@ def async_circuit_breaker(name: str, **kwargs):
 
 
 # Global circuit breaker registry for FastAPI
-_circuit_breakers: Dict[str, AsyncCircuitBreaker] = {}
+_circuit_breakers: dict[str, AsyncCircuitBreaker] = {}
 _registry_lock = asyncio.Lock()
 
 
-async def get_circuit_breaker(name: str) -> Optional[AsyncCircuitBreaker]:
+async def get_circuit_breaker(name: str) -> AsyncCircuitBreaker | None:
     """Get a circuit breaker by name."""
     async with _registry_lock:
         return _circuit_breakers.get(name)
@@ -446,7 +447,7 @@ async def register_circuit_breaker(breaker: AsyncCircuitBreaker) -> None:
         _circuit_breakers[breaker.name] = breaker
 
 
-async def get_all_circuit_breakers() -> Dict[str, AsyncCircuitBreaker]:
+async def get_all_circuit_breakers() -> dict[str, AsyncCircuitBreaker]:
     """Get all registered circuit breakers."""
     async with _registry_lock:
         return dict(_circuit_breakers)
@@ -520,7 +521,7 @@ async def create_email_circuit_breaker(name: str = "email") -> AsyncCircuitBreak
 
 
 # FastAPI dependency for circuit breaker health check
-async def circuit_breaker_health_check() -> Dict[str, Any]:
+async def circuit_breaker_health_check() -> dict[str, Any]:
     """
     Health check function for circuit breaker monitoring.
 

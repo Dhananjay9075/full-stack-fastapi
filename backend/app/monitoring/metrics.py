@@ -15,16 +15,15 @@ License: MIT License
 """
 
 import asyncio
-import threading
-import time
 import logging
-from typing import Dict, List, Optional, Callable, Any, Union, AsyncContextManager, Awaitable
+import statistics
+import time
+from collections import deque
+from collections.abc import Awaitable, Callable
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from enum import Enum
-from collections import deque
-import json
-import statistics
-from contextlib import asynccontextmanager
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -52,9 +51,9 @@ class MetricValue:
     """Represents a single metric measurement with timestamp."""
 
     name: str
-    value: Union[int, float]
+    value: int | float
     timestamp: float
-    labels: Dict[str, str] = field(default_factory=dict)
+    labels: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass
@@ -68,7 +67,7 @@ class AlertRule:
     severity: AlertSeverity
     cooldown_seconds: int = 300
     enabled: bool = True
-    labels: Dict[str, str] = field(default_factory=dict)
+    labels: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass
@@ -80,9 +79,9 @@ class Alert:
     message: str
     timestamp: float
     resolved: bool = False
-    resolved_timestamp: Optional[float] = None
-    value: Optional[Union[int, float]] = None
-    labels: Dict[str, str] = field(default_factory=dict)
+    resolved_timestamp: float | None = None
+    value: int | float | None = None
+    labels: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass
@@ -94,7 +93,7 @@ class HealthCheck:
     score: float  # 0.0 to 1.0, where 1.0 is perfectly healthy
     message: str
     timestamp: float
-    details: Dict[str, Any] = field(default_factory=dict)
+    details: dict[str, Any] = field(default_factory=dict)
 
 
 class AsyncMetricsRegistry:
@@ -119,23 +118,23 @@ class AsyncMetricsRegistry:
         """
         self._lock = asyncio.Lock()
         self._max_history = max_history
-        self._counters: Dict[str, int] = {}
-        self._gauges: Dict[str, float] = {}
-        self._histograms: Dict[str, deque] = {}
-        self._timers: Dict[str, deque] = {}
-        self._raw_metrics: Dict[str, deque] = {}
+        self._counters: dict[str, int] = {}
+        self._gauges: dict[str, float] = {}
+        self._histograms: dict[str, deque] = {}
+        self._timers: dict[str, deque] = {}
+        self._raw_metrics: dict[str, deque] = {}
 
         # Metadata for metric types
-        self._metric_types: Dict[str, str] = {}
+        self._metric_types: dict[str, str] = {}
 
         # FastAPI-specific metrics
-        self._http_requests: Dict[str, deque] = {}
-        self._db_queries: Dict[str, deque] = {}
+        self._http_requests: dict[str, deque] = {}
+        self._db_queries: dict[str, deque] = {}
 
         logger.info(f"Initialized AsyncMetricsRegistry with max_history={max_history}")
 
     async def counter(
-        self, name: str, value: int = 1, labels: Optional[Dict[str, str]] = None
+        self, name: str, value: int = 1, labels: dict[str, str] | None = None
     ) -> None:
         """
         Increment an async counter metric.
@@ -160,7 +159,7 @@ class AsyncMetricsRegistry:
             )
 
     async def gauge(
-        self, name: str, value: float, labels: Optional[Dict[str, str]] = None
+        self, name: str, value: float, labels: dict[str, str] | None = None
     ) -> None:
         """
         Set an async gauge metric value.
@@ -178,7 +177,7 @@ class AsyncMetricsRegistry:
             logger.debug(f"Gauge {name} set to {value}")
 
     async def histogram(
-        self, name: str, value: float, labels: Optional[Dict[str, str]] = None
+        self, name: str, value: float, labels: dict[str, str] | None = None
     ) -> None:
         """
         Add a value to an async histogram metric.
@@ -199,7 +198,7 @@ class AsyncMetricsRegistry:
             logger.debug(f"Histogram {name} added value {value}")
 
     async def timer(
-        self, name: str, duration: float, labels: Optional[Dict[str, str]] = None
+        self, name: str, duration: float, labels: dict[str, str] | None = None
     ) -> None:
         """
         Record an async timer/duration metric.
@@ -225,7 +224,7 @@ class AsyncMetricsRegistry:
         endpoint: str,
         status_code: int,
         duration: float,
-        labels: Optional[Dict[str, str]] = None,
+        labels: dict[str, str] | None = None,
     ) -> None:
         """
         Record an HTTP request metric.
@@ -269,7 +268,7 @@ class AsyncMetricsRegistry:
         operation: str,
         table: str,
         duration: float,
-        labels: Optional[Dict[str, str]] = None,
+        labels: dict[str, str] | None = None,
     ) -> None:
         """
         Record a database query metric.
@@ -291,7 +290,7 @@ class AsyncMetricsRegistry:
         )
 
     async def _store_raw_metric(
-        self, name: str, value: Union[int, float], labels: Dict[str, str]
+        self, name: str, value: int | float, labels: dict[str, str]
     ) -> None:
         """Store raw metric value with timestamp for historical analysis."""
         if name not in self._raw_metrics:
@@ -313,7 +312,7 @@ class AsyncMetricsRegistry:
         async with self._lock:
             return self._gauges.get(name, 0.0)
 
-    async def get_histogram_stats(self, name: str) -> Optional[Dict[str, float]]:
+    async def get_histogram_stats(self, name: str) -> dict[str, float] | None:
         """Get statistical summary of histogram values."""
         async with self._lock:
             if name not in self._histograms or not self._histograms[name]:
@@ -332,7 +331,7 @@ class AsyncMetricsRegistry:
                 else max(values),
             }
 
-    async def get_timer_stats(self, name: str) -> Optional[Dict[str, float]]:
+    async def get_timer_stats(self, name: str) -> dict[str, float] | None:
         """Get statistical summary of timer values."""
         async with self._lock:
             if name not in self._timers or not self._timers[name]:
@@ -351,7 +350,7 @@ class AsyncMetricsRegistry:
                 else max(values),
             }
 
-    async def get_all_metrics(self) -> Dict[str, Any]:
+    async def get_all_metrics(self) -> dict[str, Any]:
         """Get comprehensive snapshot of all metrics."""
         async with self._lock:
             result = {
@@ -411,12 +410,12 @@ class AsyncAlertManager:
         """
         self._lock = asyncio.Lock()
         self._metrics = metrics_registry
-        self._rules: Dict[str, AlertRule] = {}
-        self._active_alerts: Dict[str, Alert] = {}
+        self._rules: dict[str, AlertRule] = {}
+        self._active_alerts: dict[str, Alert] = {}
         self._alert_history: deque = deque(maxlen=1000)
 
         # Background monitoring
-        self._monitoring_task: Optional[asyncio.Task] = None
+        self._monitoring_task: asyncio.Task | None = None
         self._stop_monitoring = asyncio.Event()
         self._check_interval = 30  # seconds
 
@@ -499,7 +498,7 @@ class AsyncAlertManager:
         except Exception as e:
             logger.error(f"Error checking rule {rule.name}: {e}")
 
-    async def _get_metric_value(self, metric_name: str) -> Optional[Union[int, float]]:
+    async def _get_metric_value(self, metric_name: str) -> int | float | None:
         """Get current value for a metric."""
         # Check different metric types
         if hasattr(self._metrics, "get_counter"):
@@ -514,7 +513,7 @@ class AsyncAlertManager:
 
         return None
 
-    def _evaluate_condition(self, condition: str, value: Union[int, float]) -> bool:
+    def _evaluate_condition(self, condition: str, value: int | float) -> bool:
         """Evaluate a condition string against a metric value."""
         try:
             # Simple condition evaluation (e.g., "value > 80", "value < 0.5")
@@ -524,7 +523,7 @@ class AsyncAlertManager:
             logger.error(f"Error evaluating condition '{condition}': {e}")
             return False
 
-    async def _trigger_alert(self, rule: AlertRule, value: Union[int, float]) -> None:
+    async def _trigger_alert(self, rule: AlertRule, value: int | float) -> None:
         """Trigger an alert for a rule if cooldown allows."""
         alert_key = rule.name
 
@@ -565,17 +564,17 @@ class AsyncAlertManager:
 
             logger.info(f"Alert resolved: {rule_name}")
 
-    async def get_active_alerts(self) -> List[Alert]:
+    async def get_active_alerts(self) -> list[Alert]:
         """Get list of currently active alerts."""
         async with self._lock:
             return list(self._active_alerts.values())
 
-    async def get_alert_history(self, limit: int = 100) -> List[Alert]:
+    async def get_alert_history(self, limit: int = 100) -> list[Alert]:
         """Get recent alert history."""
         async with self._lock:
             return list(self._alert_history)[-limit:]
 
-    async def get_alert_stats(self) -> Dict[str, Any]:
+    async def get_alert_stats(self) -> dict[str, Any]:
         """Get alert statistics."""
         async with self._lock:
             active_by_severity = {}
@@ -612,9 +611,9 @@ class AsyncHealthChecker:
         """
         self._lock = asyncio.Lock()
         self._metrics = metrics_registry
-        self._checks: Dict[str, Callable[[], Awaitable[HealthCheck]]] = {}
+        self._checks: dict[str, Callable[[], Awaitable[HealthCheck]]] = {}
         self._health_history: deque = deque(maxlen=100)
-        self._component_weights: Dict[str, float] = {}
+        self._component_weights: dict[str, float] = {}
 
         logger.info("Initialized AsyncHealthChecker")
 
@@ -650,7 +649,7 @@ class AsyncHealthChecker:
                 del self._component_weights[component]
                 logger.info(f"Removed health check for component: {component}")
 
-    async def run_health_check(self) -> Dict[str, Any]:
+    async def run_health_check(self) -> dict[str, Any]:
         """
         Run all async health checks and return comprehensive health status.
 
@@ -672,7 +671,7 @@ class AsyncHealthChecker:
             results = await asyncio.gather(*tasks, return_exceptions=True)
 
             # Process results
-            for component, result in zip(self._checks.keys(), results):
+            for component, result in zip(self._checks.keys(), results, strict=False):
                 if isinstance(result, Exception):
                     # Handle check failures
                     failed_result = HealthCheck(
@@ -741,12 +740,12 @@ class AsyncHealthChecker:
                 timestamp=time.time(),
             )
 
-    async def get_health_history(self, limit: int = 10) -> List[Dict[str, Any]]:
+    async def get_health_history(self, limit: int = 10) -> list[dict[str, Any]]:
         """Get recent health check history."""
         async with self._lock:
             return list(self._health_history)[-limit:]
 
-    async def get_component_health(self, component: str) -> Optional[HealthCheck]:
+    async def get_component_health(self, component: str) -> HealthCheck | None:
         """Get current health status for a specific component."""
         async with self._lock:
             if component in self._checks:
@@ -758,9 +757,9 @@ class AsyncHealthChecker:
 
 
 # Global instances for FastAPI dependency injection
-_metrics_registry: Optional[AsyncMetricsRegistry] = None
-_alert_manager: Optional[AsyncAlertManager] = None
-_health_checker: Optional[AsyncHealthChecker] = None
+_metrics_registry: AsyncMetricsRegistry | None = None
+_alert_manager: AsyncAlertManager | None = None
+_health_checker: AsyncHealthChecker | None = None
 
 
 async def get_metrics_registry() -> AsyncMetricsRegistry:
@@ -791,7 +790,7 @@ async def get_health_checker() -> AsyncHealthChecker:
 
 # Convenience functions for easy metric recording
 async def increment_counter(
-    name: str, value: int = 1, labels: Optional[Dict[str, str]] = None
+    name: str, value: int = 1, labels: dict[str, str] | None = None
 ) -> None:
     """Increment a counter metric."""
     registry = await get_metrics_registry()
@@ -799,7 +798,7 @@ async def increment_counter(
 
 
 async def set_gauge(
-    name: str, value: float, labels: Optional[Dict[str, str]] = None
+    name: str, value: float, labels: dict[str, str] | None = None
 ) -> None:
     """Set a gauge metric value."""
     registry = await get_metrics_registry()
@@ -807,7 +806,7 @@ async def set_gauge(
 
 
 async def record_histogram(
-    name: str, value: float, labels: Optional[Dict[str, str]] = None
+    name: str, value: float, labels: dict[str, str] | None = None
 ) -> None:
     """Record a value in a histogram metric."""
     registry = await get_metrics_registry()
@@ -815,7 +814,7 @@ async def record_histogram(
 
 
 async def record_timer(
-    name: str, duration: float, labels: Optional[Dict[str, str]] = None
+    name: str, duration: float, labels: dict[str, str] | None = None
 ) -> None:
     """Record a timer duration."""
     registry = await get_metrics_registry()
@@ -827,7 +826,7 @@ async def record_http_request(
     endpoint: str,
     status_code: int,
     duration: float,
-    labels: Optional[Dict[str, str]] = None,
+    labels: dict[str, str] | None = None,
 ) -> None:
     """Record an HTTP request metric."""
     registry = await get_metrics_registry()
@@ -835,7 +834,7 @@ async def record_http_request(
 
 
 async def record_db_query(
-    operation: str, table: str, duration: float, labels: Optional[Dict[str, str]] = None
+    operation: str, table: str, duration: float, labels: dict[str, str] | None = None
 ) -> None:
     """Record a database query metric."""
     registry = await get_metrics_registry()
@@ -843,7 +842,7 @@ async def record_db_query(
 
 
 @asynccontextmanager
-async def time_async_function(name: str, labels: Optional[Dict[str, str]] = None):
+async def time_async_function(name: str, labels: dict[str, str] | None = None):
     """
     Async context manager to time function execution.
 
@@ -871,19 +870,19 @@ async def stop_monitoring() -> None:
     await alert_manager.stop_monitoring()
 
 
-async def get_metrics_snapshot() -> Dict[str, Any]:
+async def get_metrics_snapshot() -> dict[str, Any]:
     """Get a comprehensive snapshot of all current metrics."""
     registry = await get_metrics_registry()
     return await registry.get_all_metrics()
 
 
-async def get_alerts_snapshot() -> Dict[str, Any]:
+async def get_alerts_snapshot() -> dict[str, Any]:
     """Get current alert status and statistics."""
     alert_manager = await get_alert_manager()
     return await alert_manager.get_alert_stats()
 
 
-async def get_health_snapshot() -> Dict[str, Any]:
+async def get_health_snapshot() -> dict[str, Any]:
     """Get current health status across all components."""
     health_checker = await get_health_checker()
     return await health_checker.run_health_check()

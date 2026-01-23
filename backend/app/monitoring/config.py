@@ -15,8 +15,9 @@ Author: Full-Stack FastAPI Development Team
 License: MIT License
 """
 
-from typing import Dict, List, Any
 import os
+from typing import Any
+
 from .metrics import AlertRule, AlertSeverity, HealthCheck, HealthStatus
 
 
@@ -46,13 +47,13 @@ class FastAPIMetricsConfig:
         """Get default configuration file path."""
         return os.path.join(os.path.dirname(__file__), "monitoring_config.yaml")
 
-    def _load_config(self) -> Dict[str, Any]:
+    def _load_config(self) -> dict[str, Any]:
         """Load configuration from file or use defaults."""
         # For now, return default configuration
         # In production, this would load from YAML/JSON
         return self._get_default_config()
 
-    def _get_default_config(self) -> Dict[str, Any]:
+    def _get_default_config(self) -> dict[str, Any]:
         """Get default FastAPI monitoring configuration."""
         return {
             "alert_rules": self._get_default_alert_rules(),
@@ -62,27 +63,27 @@ class FastAPIMetricsConfig:
             "monitoring_settings": self._get_default_monitoring_settings(),
         }
 
-    def get_alert_rules(self) -> List[AlertRule]:
+    def get_alert_rules(self) -> list[AlertRule]:
         """Get all configured alert rules."""
         return self._config["alert_rules"]
 
-    def get_health_check_config(self, component: str) -> Dict[str, Any]:
+    def get_health_check_config(self, component: str) -> dict[str, Any]:
         """Get health check configuration for a component."""
         return self._config["health_checks"].get(component, {})
 
-    def get_performance_thresholds(self, component: str) -> Dict[str, Any]:
+    def get_performance_thresholds(self, component: str) -> dict[str, Any]:
         """Get performance thresholds for a component."""
         return self._config["performance_thresholds"].get(component, {})
 
-    def get_circuit_breaker_config(self, component: str) -> Dict[str, Any]:
+    def get_circuit_breaker_config(self, component: str) -> dict[str, Any]:
         """Get circuit breaker configuration for a component."""
         return self._config["circuit_breakers"].get(component, {})
 
-    def get_monitoring_settings(self) -> Dict[str, Any]:
+    def get_monitoring_settings(self) -> dict[str, Any]:
         """Get general monitoring settings."""
         return self._config["monitoring_settings"]
 
-    def _get_default_alert_rules(self) -> List[AlertRule]:
+    def _get_default_alert_rules(self) -> list[AlertRule]:
         """Get default alert rules optimized for FastAPI applications."""
         return [
             # HTTP API Success Rate Monitoring
@@ -259,7 +260,7 @@ class FastAPIMetricsConfig:
             ),
         ]
 
-    def _get_default_health_checks(self) -> Dict[str, Dict[str, Any]]:
+    def _get_default_health_checks(self) -> dict[str, dict[str, Any]]:
         """Get default health check configurations for FastAPI."""
         return {
             "fastapi_app": {
@@ -302,7 +303,7 @@ class FastAPIMetricsConfig:
             },
         }
 
-    def _get_default_performance_thresholds(self) -> Dict[str, Dict[str, Any]]:
+    def _get_default_performance_thresholds(self) -> dict[str, dict[str, Any]]:
         """Get default performance thresholds for FastAPI."""
         return {
             "http_response_time": {
@@ -342,7 +343,7 @@ class FastAPIMetricsConfig:
             },
         }
 
-    def _get_default_circuit_breakers(self) -> Dict[str, Dict[str, Any]]:
+    def _get_default_circuit_breakers(self) -> dict[str, dict[str, Any]]:
         """Get default circuit breaker configurations for FastAPI."""
         return {
             "database": {
@@ -382,7 +383,7 @@ class FastAPIMetricsConfig:
             },
         }
 
-    def _get_default_monitoring_settings(self) -> Dict[str, Any]:
+    def _get_default_monitoring_settings(self) -> dict[str, Any]:
         """Get default monitoring system settings for FastAPI."""
         return {
             "metrics_history_limit": 10000,
@@ -413,14 +414,14 @@ class FastAPIMetricsConfig:
 FASTAPI_ALERT_RULES = FastAPIMetricsConfig().get_alert_rules()
 
 
-def get_api_alerts() -> List[AlertRule]:
+def get_api_alerts() -> list[AlertRule]:
     """Get HTTP API monitoring alerts."""
     return [
         rule for rule in FASTAPI_ALERT_RULES if rule.labels.get("component") == "api"
     ]
 
 
-def get_database_alerts() -> List[AlertRule]:
+def get_database_alerts() -> list[AlertRule]:
     """Get database monitoring alerts."""
     return [
         rule
@@ -429,7 +430,7 @@ def get_database_alerts() -> List[AlertRule]:
     ]
 
 
-def get_security_alerts() -> List[AlertRule]:
+def get_security_alerts() -> list[AlertRule]:
     """Get security monitoring alerts."""
     return [
         rule
@@ -439,14 +440,14 @@ def get_security_alerts() -> List[AlertRule]:
     ]
 
 
-def get_performance_alerts() -> List[AlertRule]:
+def get_performance_alerts() -> list[AlertRule]:
     """Get performance monitoring alerts."""
     return [
         rule for rule in FASTAPI_ALERT_RULES if rule.labels.get("type") == "performance"
     ]
 
 
-def get_resource_alerts() -> List[AlertRule]:
+def get_resource_alerts() -> list[AlertRule]:
     """Get resource monitoring alerts (CPU, memory)."""
     return [
         rule for rule in FASTAPI_ALERT_RULES if rule.labels.get("type") == "resources"

@@ -61,7 +61,6 @@ from .circuit_breaker import (
     protected_database_operation,
     register_circuit_breaker,
 )
-
 from .config import (
     FASTAPI_ALERT_RULES,
     FastAPIMetricsConfig,
@@ -74,7 +73,6 @@ from .config import (
     get_resource_alerts,
     get_security_alerts,
 )
-
 from .metrics import (
     Alert,
     AlertRule,
