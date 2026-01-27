@@ -6,7 +6,11 @@ from sqlmodel import Session, select
 from app.core.security import get_password_hash, verify_password
 from app.models import Item, ItemCreate, User, UserCreate, UserUpdate
 
+# Import monitoring system
+from app.monitoring import record_db_query, time_async_function
 
+
+@time_async_function("db_create_user_duration", labels={"operation": "create", "table": "users"})
 def create_user(*, session: Session, user_create: UserCreate) -> User:
     db_obj = User.model_validate(
         user_create, update={"hashed_password": get_password_hash(user_create.password)}
@@ -14,6 +18,11 @@ def create_user(*, session: Session, user_create: UserCreate) -> User:
     session.add(db_obj)
     session.commit()
     session.refresh(db_obj)
+
+    # Record database operation
+    import asyncio
+    asyncio.create_task(record_db_query("INSERT", "users", 0.0))
+
     return db_obj
 
 
@@ -43,6 +52,10 @@ DUMMY_HASH = "$argon2id$v=19$m=65536,t=3,p=4$MjQyZWE1MzBjYjJlZTI0Yw$YTU4NGM5ZTZm
 
 
 def authenticate(*, session: Session, email: str, password: str) -> User | None:
+    # Record authentication attempt
+    import asyncio
+    asyncio.create_task(record_db_query("SELECT", "users", 0.0, {"operation": "authenticate"}))
+
     db_user = get_user_by_email(session=session, email=email)
     if not db_user:
         # Prevent timing attacks by running password verification even when user doesn't exist
