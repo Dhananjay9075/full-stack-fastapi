@@ -4,7 +4,32 @@ from app import crud
 from app.core.config import settings
 from app.models import User, UserCreate
 
+# Import circuit breaker for database protection
+try:
+    from monitoring.circuit_breaker import create_database_circuit_breaker
+    db_circuit_breaker = create_database_circuit_breaker("database")
+    CIRCUIT_BREAKER_AVAILABLE = True
+except ImportError:
+    db_circuit_breaker = None
+    CIRCUIT_BREAKER_AVAILABLE = False
+
 engine = create_engine(str(settings.SQLALCHEMY_DATABASE_URI))
+
+
+def get_db_session() -> Session:
+    """
+    Get a database session with circuit breaker protection.
+
+    Returns:
+        SQLModel Session instance
+
+    Raises:
+        CircuitBreakerOpenException: If database circuit breaker is open
+    """
+    if CIRCUIT_BREAKER_AVAILABLE and db_circuit_breaker:
+        return db_circuit_breaker.call(lambda: Session(engine))
+    else:
+        return Session(engine)
 
 
 # make sure all SQLModel models are imported (app.models) before initializing DB
